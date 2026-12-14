@@ -18,7 +18,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio rsync clang lld llvm gcc-arm-linux-gnueabi
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio rsync clang lld llvm gcc-arm-linux-gnueabi dwarves
       - name: Download official kernel source
         run: |
           curl -sL -o Kernel.tar.gz https://github.com/mypcmaxim-star/a145f-noui-build/releases/download/v0.1/Kernel.tar.gz

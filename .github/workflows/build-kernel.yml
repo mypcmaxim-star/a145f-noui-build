@@ -1,4 +1,4 @@
-﻿name: build-kernel
+name: build-kernel
 on:
   workflow_dispatch:
   push:
@@ -14,18 +14,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio rsync clang lld llvm
-      - name: Clone kernel tree
-        run: curl -sL -o Kernel.tar.gz https://github.com/mypcmaxim-star/a145f-noui-build/releases/download/v0.1/Kernel.tar.gz
-          mkdir kernel && tar -xzf Kernel.tar.gz -C kernel
-      - name: Show available a14 configs
-        run: cd kernel && ls arch/arm64/configs/ | grep -iE 'a14|exynos850' || true
+      - name: Download official kernel source
+        run: |
+          curl -sL -o Kernel.tar.gz https://github.com/mypcmaxim-star/a145f-noui-build/releases/download/v0.1/Kernel.tar.gz
+          mkdir kernel
+          tar -xzf Kernel.tar.gz -C kernel
+          ls kernel/arch/arm64/configs/ | grep -iE "a14|exynos850" || true
       - name: Apply patch
-        run: sed -i 's/static cpn_next_cpu/static int cpn_next_cpu/' kernel/sched/ems/sysbusy.c || true
-      - name: Build
+        run: sed -i "s/static cpn_next_cpu/static int cpn_next_cpu/" kernel/sched/ems/sysbusy.c || true
+      - name: Configure
         run: |
           cd kernel
           ./scripts/config -d LTO_CLANG_THIN -d LTO_CLANG_FULL -e LTO_NONE -d WERROR -e MODULES -e MODULE_UNLOAD || true
           make ARCH=arm64 LLVM=1 olddefconfig
+      - name: Build
+        run: |
+          cd kernel
           make ARCH=arm64 LLVM=1 KCFLAGS=-Wno-error -j$(nproc) Image modules dtbs
       - name: Package modules
         run: cd kernel && find . -name "*.ko" | tar -czf ../a145f-modules.tar.gz -T -
@@ -47,5 +51,3 @@ jobs:
           name: a145f-modules
           path: a145f-modules.tar.gz
           if-no-files-found: error
-
-

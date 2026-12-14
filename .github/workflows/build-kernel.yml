@@ -1,0 +1,46 @@
+﻿name: build-kernel
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio rsync clang lld llvm
+      - name: Show available a14 configs
+        run: git clone --depth 1 https://github.com/MRIlla/android_kernel_samsung_a145f kernel && cd kernel && ls arch/arm64/configs/ | grep -i 'a14|exynos850' || true
+      - name: Apply patches and config tweaks
+        run: |
+          cd kernel
+          sed -i 's/static cpn_next_cpu/static int cpn_next_cpu/' kernel/sched/ems/sysbusy.c || true
+          bash ../config-tweaks.sh
+      - name: Build
+        run: |
+          cd kernel
+          make ARCH=arm64 LLVM=1 exynos850-a14nsxx_defconfig
+          make ARCH=arm64 LLVM=1 -j$(nproc) Image modules dtbs
+      - name: Package modules
+        run: cd kernel && find . -name "*.ko" | tar -czf ../a145f-modules.tar.gz -T -
+      - name: Upload Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: a145f-Image
+          path: kernel/arch/arm64/boot/Image
+          if-no-files-found: error
+      - name: Upload DTBs
+        uses: actions/upload-artifact@v4
+        with:
+          name: a145f-dtbs
+          path: kernel/arch/arm64/boot/dts/exynos850/
+          if-no-files-found: warn
+      - name: Upload modules
+        uses: actions/upload-artifact@v4
+        with:
+          name: a145f-modules
+          path: a145f-modules.tar.gz
+          if-no-files-found: error

@@ -18,14 +18,13 @@ jobs:
         run: git clone --depth 1 https://github.com/MRIlla/android_kernel_samsung_a145f kernel
       - name: Show available a14 configs
         run: cd kernel && ls arch/arm64/configs/ | grep -iE 'a14|exynos850' || true
-      - name: Apply patches and config tweaks
-        run: |
-          sed -i 's/static cpn_next_cpu/static int cpn_next_cpu/' kernel/sched/ems/sysbusy.c || true
-          bash config-tweaks.sh
+      - name: Apply patch
+        run: sed -i 's/static cpn_next_cpu/static int cpn_next_cpu/' kernel/sched/ems/sysbusy.c || true
       - name: Build
         run: |
           cd kernel
-          make ARCH=arm64 LLVM=1 exynos850-a14nsxx_defconfig
+          ./scripts/config -d LTO_CLANG_THIN -d LTO_CLANG_FULL -e LTO_NONE -d WERROR || true
+          make ARCH=arm64 LLVM=1 olddefconfig
           make ARCH=arm64 LLVM=1 KCFLAGS=-Wno-error -j$(nproc) Image modules dtbs
       - name: Package modules
         run: cd kernel && find . -name "*.ko" | tar -czf ../a145f-modules.tar.gz -T -

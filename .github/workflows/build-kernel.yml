@@ -23,7 +23,7 @@ jobs:
       - name: Build
         run: |
           cd kernel
-          ./scripts/config -d LTO_CLANG_THIN -d LTO_CLANG_FULL -e LTO_NONE -d WERROR || true
+          ./scripts/config -d LTO_CLANG_THIN -d LTO_CLANG_FULL -e LTO_NONE -d WERROR -e MODULES -e MODULE_UNLOAD || true
           make ARCH=arm64 LLVM=1 olddefconfig
           make ARCH=arm64 LLVM=1 KCFLAGS=-Wno-error -j$(nproc) Image modules dtbs
       - name: Package modules
@@ -46,3 +46,4 @@ jobs:
           name: a145f-modules
           path: a145f-modules.tar.gz
           if-no-files-found: error
+

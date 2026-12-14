@@ -8,14 +8,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Deep free disk space
+      - name: Checkout repo
+        uses: actions/checkout@v4
+      - name: Free disk space (kernel builds need ~10GB)
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/lib/jvm /opt/google-chrome /usr/local/.ghcup || true
           sudo docker image prune -af || true
-          sudo swapoff -a || true
           df -h /
-      - name: Checkout repo
-        uses: actions/checkout@v4
       - name: Install toolchain
         run: |
           sudo apt-get update
@@ -34,10 +33,20 @@ jobs:
         run: cp proven.config kernel/.config
       - name: Re-olddefconfig
         run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig
-      - name: Build
+      - name: Build (with transient-failure retries)
         run: |
           cd kernel
-          make ARCH=arm64 LLVM=1 KCFLAGS=-Wno-error -j$(nproc) Image dtbs > build_output.log 2>&1 || { tail -80 build_output.log; exit 1; }
+          for i in 1 2 3 4 5; do
+            make ARCH=arm64 LLVM=1 KCFLAGS=-Wno-error -j$(nproc) Image dtbs > build_output.log 2>&1 && break
+            echo "=== attempt $i failed; last errors: ==="
+            grep -E "error:|Error [12]" build_output.log | tail -20
+            if [ "$i" -eq 5 ]; then
+              echo "=== deterministic failure; full tail: ==="
+              tail -40 build_output.log
+              exit 1
+            fi
+            sleep 5
+          done
       - name: Upload Image
         uses: actions/upload-artifact@v4
         with:
@@ -48,5 +57,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: a145f-dtbs
-          path: kernel/arch/arm64/boot/dts/exynos850/
+          path: kernel/arch/arm64/boot/dts/samsung/a14/
           if-no-files-found: warn

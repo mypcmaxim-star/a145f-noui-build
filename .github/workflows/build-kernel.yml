@@ -13,7 +13,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio rsync clang lld llvm
       - name: Show available a14 configs
-        run: git clone --depth 1 https://github.com/MRIlla/android_kernel_samsung_a145f kernel && cd kernel && ls arch/arm64/configs/ | grep -i 'a14|exynos850' || true
+        run: git clone --depth 1 https://github.com/MRIlla/android_kernel_samsung_a145f kernel && cd kernel && ls arch/arm64/configs/ | grep -iE 'a14|exynos850' || true
       - name: Apply patches and config tweaks
         run: |
           cd kernel
@@ -44,3 +44,4 @@ jobs:
           name: a145f-modules
           path: a145f-modules.tar.gz
           if-no-files-found: error
+

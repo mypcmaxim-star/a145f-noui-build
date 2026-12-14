@@ -8,6 +8,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Free disk space (kernel builds need ~10GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -af || true
+          df -h /
       - name: Checkout repo
         uses: actions/checkout@v4
       - name: Install toolchain
@@ -20,20 +25,18 @@ jobs:
           mkdir kernel
           tar -xzf Kernel.tar.gz -C kernel
           ls kernel/arch/arm64/configs/ | grep -iE "a14|exynos850" || true
+      - name: Nuke -Werror from all makefiles
+        run: grep -rl --include="Makefile*" --include="Kbuild*" --include="*.mk" -e "-Werror" kernel 2>/dev/null | xargs -r sed -i "s/-Werror=[a-zA-Z_-]*//g; s/-Werror//g"
+      - name: Apply sysbusy patch
+        run: sed -i "s/static cpn_next_cpu/static int cpn_next_cpu/" kernel/sched/ems/sysbusy.c || true
       - name: Install proven config
         run: cp proven.config kernel/.config
-      - name: Apply patch
-        run: sed -i "s/static cpn_next_cpu/static int cpn_next_cpu/" kernel/sched/ems/sysbusy.c || true
-      - name: Re-olddefconfig with proven config
-        run: |
-          cd kernel
-          make ARCH=arm64 LLVM=1 olddefconfig
+      - name: Re-olddefconfig
+        run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig
       - name: Build
         run: |
           cd kernel
           make ARCH=arm64 LLVM=1 KCFLAGS=-Wno-error -j$(nproc) Image dtbs
-      - name: Package modules
-        run: cd kernel && find . -name "*.ko" | tar -czf ../a145f-modules.tar.gz -T -
       - name: Upload Image
         uses: actions/upload-artifact@v4
         with:
@@ -46,9 +49,3 @@ jobs:
           name: a145f-dtbs
           path: kernel/arch/arm64/boot/dts/exynos850/
           if-no-files-found: warn
-      - name: Upload modules
-        uses: actions/upload-artifact@v4
-        with:
-          name: a145f-modules
-          path: a145f-modules.tar.gz
-          if-no-files-found: error

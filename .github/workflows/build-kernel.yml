@@ -8,10 +8,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Free disk space (kernel builds need ~10GB)
+      - name: Deep free disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/lib/jvm /opt/google-chrome /usr/local/.ghcup || true
           sudo docker image prune -af || true
+          sudo swapoff -a || true
           df -h /
       - name: Checkout repo
         uses: actions/checkout@v4

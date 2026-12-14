@@ -20,12 +20,13 @@ jobs:
           mkdir kernel
           tar -xzf Kernel.tar.gz -C kernel
           ls kernel/arch/arm64/configs/ | grep -iE "a14|exynos850" || true
+      - name: Install proven config
+        run: cp proven.config kernel/.config
       - name: Apply patch
         run: sed -i "s/static cpn_next_cpu/static int cpn_next_cpu/" kernel/sched/ems/sysbusy.c || true
-      - name: Configure
+      - name: Re-olddefconfig with proven config
         run: |
           cd kernel
-          ./scripts/config -d LTO_CLANG_THIN -d LTO_CLANG_FULL -e LTO_NONE -d WERROR -d COMPAT || true
           make ARCH=arm64 LLVM=1 olddefconfig
       - name: Build
         run: |

@@ -37,7 +37,7 @@ jobs:
       - name: Build
         run: |
           cd kernel
-          make ARCH=arm64 LLVM=1 KCFLAGS=-Wno-error -j$(nproc) Image dtbs
+          make ARCH=arm64 LLVM=1 KCFLAGS=-Wno-error -j$(nproc) Image dtbs > build_output.log 2>&1 || { tail -80 build_output.log; exit 1; }
       - name: Upload Image
         uses: actions/upload-artifact@v4
         with:

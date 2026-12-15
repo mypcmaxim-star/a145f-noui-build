@@ -47,6 +47,7 @@ jobs:
           name: resolved-config
           path: kernel/.config
           if-no-files-found: error
+          include-hidden-files: true
       - name: Build (with transient-failure retries)
         run: |
           cd kernel

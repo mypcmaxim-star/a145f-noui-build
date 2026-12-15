@@ -37,7 +37,7 @@ jobs:
             kernel/drivers/spi/spi-s3c64xx.c \
             kernel/drivers/video/fbdev/exynos/dpu30/displayport_drv.c
           grep -c "exynos_get_idle_ip_index(dev_name(&pdev->dev), 0)" kernel/drivers/i2c/busses/i2c-exynos5.c || true
-      - name: Neuter aud3004x coupling in s2mpu12-irq (no-UI: no audio codec)
+      - name: Neuter aud3004x coupling in s2mpu12-irq (no audio codec in no-UI)
         run: sed -i "s/#if IS_ENABLED(CONFIG_SND_SOC_AUD3004X_5PIN) || IS_ENABLED(CONFIG_SND_SOC_AUD3004X_6PIN)/#if 0/" kernel/drivers/mfd/s2mpu12-irq.c
       - name: Install proven config
         run: cp proven.config kernel/.config

@@ -29,10 +29,24 @@ jobs:
         run: grep -rl --include="Makefile*" --include="Kbuild*" --include="*.mk" -e "-Werror" kernel 2>/dev/null | xargs -r sed -i "s/-Werror=[a-zA-Z_-]*//g; s/-Werror//g"
       - name: Apply sysbusy patch
         run: sed -i "s/static cpn_next_cpu/static int cpn_next_cpu/" kernel/sched/ems/sysbusy.c || true
+      - name: Fix stale 1-arg exynos_get_idle_ip_index call sites
+        run: |
+          sed -i "s/exynos_get_idle_ip_index(dev_name(&pdev->dev))/exynos_get_idle_ip_index(dev_name(\&pdev->dev), 0)/" \
+            kernel/drivers/i2c/busses/i2c-exynos5.c \
+            kernel/drivers/i2c/busses/i2c-s3c2410.c \
+            kernel/drivers/spi/spi-s3c64xx.c \
+            kernel/drivers/video/fbdev/exynos/dpu30/displayport_drv.c
+          grep -c "exynos_get_idle_ip_index(dev_name(&pdev->dev), 0)" kernel/drivers/i2c/busses/i2c-exynos5.c || true
       - name: Install proven config
         run: cp proven.config kernel/.config
       - name: Re-olddefconfig
         run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig
+      - name: Upload resolved config
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-config
+          path: kernel/.config
+          if-no-files-found: error
       - name: Build (with transient-failure retries)
         run: |
           cd kernel

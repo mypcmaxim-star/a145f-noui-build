@@ -21,9 +21,7 @@ jobs:
           sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio rsync clang lld llvm gcc-arm-linux-gnueabi
       - name: Download official kernel source
         run: |
-          curl -sL -o Kernel.tar.gz https://github.com/mypcmaxim-star/a145f-noui-build/releases/download/v0.1/Kernel.tar.gz
-          mkdir kernel
-          tar -xzf Kernel.tar.gz -C kernel
+          git clone --depth 1 https://github.com/clangsdorff/langsdorffkernel.git kernel
           ls kernel/arch/arm64/configs/ | grep -iE "a14|exynos850" || true
       - name: Nuke -Werror from all makefiles
         run: grep -rl --include="Makefile*" --include="Kbuild*" --include="*.mk" -e "-Werror" kernel 2>/dev/null | xargs -r sed -i "s/-Werror=[a-zA-Z_-]*//g; s/-Werror//g"
@@ -34,17 +32,22 @@ jobs:
       - name: Apply Linux-native root config
         run: |
           cd kernel
+          make ARCH=arm64 LLVM=1 a14noavb_defconfig
           scripts/config --file .config \
-            --set-str CONFIG_CMDLINE "root=/dev/mmcblk0p35 rootwait rw init=/sbin/init console=ram" \
-            --enable CONFIG_CMDLINE_FORCE \
+            --enable CONFIG_MMC \
+            --enable CONFIG_MMC_BLOCK \
             --enable CONFIG_MMC_DW \
             --enable CONFIG_MMC_DW_EXYNOS \
             --enable CONFIG_EXYNOS_PM_QOS \
             --enable CONFIG_EXT4_FS \
-            --disable CONFIG_EXYNOS_CPUPM \
+            --enable CONFIG_ZRAM \
+            --enable CONFIG_ZSMALLOC \
+            --enable CONFIG_CGROUPS \
+            --enable CONFIG_MEMCG \
             --enable CONFIG_SEC_DEBUG \
             --enable CONFIG_SEC_DEBUG_BASE \
             --enable CONFIG_DRV_SAMSUNG \
+            --enable CONFIG_SEC_ABC \
             --enable CONFIG_SEC_PMIC_PWRKEY \
             --enable CONFIG_SEC_KEY_NOTIFIER \
             --enable CONFIG_USB_NOTIFIER \
@@ -52,8 +55,9 @@ jobs:
             --enable CONFIG_SND_SOC_SAMSUNG_EXYNOS3830_AUD3004X \
             --enable CONFIG_MUIC \
             --enable CONFIG_MUIC_NOTIFIER \
-            --disable CONFIG_MUIC_COMMON_SYSFS
-          grep -E 'CONFIG_CMDLINE=|CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=' .config
+            --disable CONFIG_MUIC_COMMON_SYSFS \
+            --disable CONFIG_EXYNOS_CPUPM
+          grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=' .config
       - name: Re-olddefconfig
         run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig
       - name: Build (with transient-failure retries)

@@ -75,6 +75,7 @@ jobs:
                 echo "/* auto-generated link stubs (bring-up) — features dead until the tuning phase */"
                 for s in $SYMS; do echo "void $s() {}"; done
               } > kernel_link_stubs.c
+              chmod u+w Makefile
               grep -q kernel_link_stubs Makefile || echo 'obj-y += kernel_link_stubs.o' >> Makefile
               echo "stubs generated for: $SYMS"
             fi

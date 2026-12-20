@@ -60,6 +60,7 @@ jobs:
             --disable CONFIG_PABLO_V8_20_0 \
             --disable CONFIG_VIDEO_EXYNOS_CAMERA_POSTPROCESS \
             --disable CONFIG_NANOHUB \
+            --disable CONFIG_DEBUG_INFO_BTF \
             --disable CONFIG_EXYNOS_CPUPM
           grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=' .config
       - name: Re-olddefconfig

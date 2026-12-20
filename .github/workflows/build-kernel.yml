@@ -41,7 +41,17 @@ jobs:
             --enable CONFIG_MMC_DW_EXYNOS \
             --enable CONFIG_EXYNOS_PM_QOS \
             --enable CONFIG_EXT4_FS \
-            --disable CONFIG_EXYNOS_CPUPM
+            --disable CONFIG_EXYNOS_CPUPM \
+            --enable CONFIG_SEC_DEBUG \
+            --enable CONFIG_SEC_DEBUG_BASE \
+            --enable CONFIG_DRV_SAMSUNG \
+            --enable CONFIG_SEC_PMIC_PWRKEY \
+            --enable CONFIG_SEC_KEY_NOTIFIER \
+            --enable CONFIG_USB_NOTIFIER \
+            --enable CONFIG_SND_SOC_SAMSUNG_ABOX \
+            --enable CONFIG_SND_SOC_SAMSUNG_EXYNOS3830_AUD3004X \
+            --enable CONFIG_MUIC \
+            --enable CONFIG_MUIC_NOTIFIER
           grep -E 'CONFIG_CMDLINE=|CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=' .config
       - name: Re-olddefconfig
         run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig

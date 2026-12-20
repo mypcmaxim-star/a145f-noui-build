@@ -56,6 +56,10 @@ jobs:
             --enable CONFIG_MUIC \
             --enable CONFIG_MUIC_NOTIFIER \
             --disable CONFIG_MUIC_COMMON_SYSFS \
+            --disable CONFIG_VIDEO_EXYNOS_PABLO_ISP \
+            --disable CONFIG_PABLO_V8_20_0 \
+            --disable CONFIG_VIDEO_EXYNOS_CAMERA_POSTPROCESS \
+            --disable CONFIG_NANOHUB \
             --disable CONFIG_EXYNOS_CPUPM
           grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=' .config
       - name: Re-olddefconfig

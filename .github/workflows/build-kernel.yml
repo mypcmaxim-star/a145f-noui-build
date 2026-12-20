@@ -62,12 +62,14 @@ jobs:
             --disable CONFIG_NANOHUB \
             --disable CONFIG_DEBUG_INFO_BTF \
             --disable CONFIG_EXYNOS_CPUPM \
-            --enable CONFIG_MMC_CQHCI \
-            --enable CONFIG_EXYNOS_PMU \
-            --enable CONFIG_EXYNOS_DEBUG_SNAPSHOT \
+            --enable CONFIG_EXYNOS_DEBUG \
+            --enable CONFIG_DEBUG_SNAPSHOT \
+            --enable CONFIG_DEBUG_SNAPSHOT_API \
+            --enable CONFIG_CAL_IF \
             --enable CONFIG_CMUCAL \
-            --enable CONFIG_EXYNOS_CAL_IF
-          grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=' .config
+            --enable CONFIG_EXYNOS_PMU \
+            --enable CONFIG_MMC_CQHCI
+          grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=|CONFIG_DEBUG_SNAPSHOT=|CONFIG_CAL_IF=|CONFIG_CMUCAL=|CONFIG_EXYNOS_PMU=|CONFIG_MMC_CQHCI=' .config
       - name: Re-olddefconfig
         run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig
       - name: Build (with transient-failure retries)

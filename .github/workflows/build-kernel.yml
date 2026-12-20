@@ -18,7 +18,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio rsync clang lld llvm gcc-arm-linux-gnueabi dwarves
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio rsync clang lld llvm gcc-arm-linux-gnueabi
       - name: Download official kernel source
         run: |
           curl -sL -o Kernel.tar.gz https://github.com/mypcmaxim-star/a145f-noui-build/releases/download/v0.1/Kernel.tar.gz
@@ -29,31 +29,21 @@ jobs:
         run: grep -rl --include="Makefile*" --include="Kbuild*" --include="*.mk" -e "-Werror" kernel 2>/dev/null | xargs -r sed -i "s/-Werror=[a-zA-Z_-]*//g; s/-Werror//g"
       - name: Apply sysbusy patch
         run: sed -i "s/static cpn_next_cpu/static int cpn_next_cpu/" kernel/sched/ems/sysbusy.c || true
-      - name: Fix stale 1-arg exynos_get_idle_ip_index call sites
-        run: |
-          sed -i "s/exynos_get_idle_ip_index(dev_name(&pdev->dev))/exynos_get_idle_ip_index(dev_name(\&pdev->dev), 0)/" \
-            kernel/drivers/i2c/busses/i2c-exynos5.c \
-            kernel/drivers/i2c/busses/i2c-s3c2410.c \
-            kernel/drivers/spi/spi-s3c64xx.c \
-            kernel/drivers/video/fbdev/exynos/dpu30/displayport_drv.c
-          grep -c "exynos_get_idle_ip_index(dev_name(&pdev->dev), 0)" kernel/drivers/i2c/busses/i2c-exynos5.c || true
-      - name: Neuter aud3004x coupling in s2mpu12-irq (no audio codec in no-UI)
-        run: sed -i "s/#if IS_ENABLED(CONFIG_SND_SOC_AUD3004X_5PIN) || IS_ENABLED(CONFIG_SND_SOC_AUD3004X_6PIN)/#if 0/" kernel/drivers/mfd/s2mpu12-irq.c
-      - name: Neuter audio/muic couplings (no-UI amputations)
-        run: |
-          sed -i "s/#if IS_ENABLED(CONFIG_SND_SOC_SAMSUNG_ABOX)/#if 0/" kernel/drivers/soc/samsung/exynos-pd.c
-          sed -i "s/#if IS_ENABLED(CONFIG_SEC_PM) && IS_ENABLED(CONFIG_MUIC_NOTIFIER)/#if 0/" kernel/drivers/soc/samsung/exynos-cpupm.c
       - name: Install proven config
         run: cp proven.config kernel/.config
+      - name: Apply Linux-native root config
+        run: |
+          cd kernel
+          scripts/config --file .config \
+            --set-str CONFIG_CMDLINE "root=/dev/mmcblk0p35 rootwait rw init=/sbin/init console=ram" \
+            --enable CONFIG_CMDLINE_FORCE \
+            --enable CONFIG_MMC_DW \
+            --enable CONFIG_MMC_DW_EXYNOS \
+            --enable CONFIG_EXYNOS_PM_QOS \
+            --enable CONFIG_EXT4_FS
+          grep -E 'CONFIG_CMDLINE=|CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=' .config
       - name: Re-olddefconfig
         run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig
-      - name: Upload resolved config
-        uses: actions/upload-artifact@v4
-        with:
-          name: resolved-config
-          path: kernel/.config
-          if-no-files-found: error
-          include-hidden-files: true
       - name: Build (with transient-failure retries)
         run: |
           cd kernel

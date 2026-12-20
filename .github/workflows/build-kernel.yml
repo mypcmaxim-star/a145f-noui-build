@@ -61,14 +61,19 @@ jobs:
             --disable CONFIG_VIDEO_EXYNOS_CAMERA_POSTPROCESS \
             --disable CONFIG_NANOHUB \
             --disable CONFIG_DEBUG_INFO_BTF \
-            --disable CONFIG_EXYNOS_CPUPM
+            --disable CONFIG_EXYNOS_CPUPM \
+            --enable CONFIG_MMC_CQHCI \
+            --enable CONFIG_EXYNOS_PMU \
+            --enable CONFIG_EXYNOS_DEBUG_SNAPSHOT \
+            --enable CONFIG_CMUCAL \
+            --enable CONFIG_EXYNOS_CAL_IF
           grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=' .config
       - name: Re-olddefconfig
         run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig
       - name: Build (with transient-failure retries)
         run: |
           cd kernel
-          for i in 1 2 3 4 5; do
+          for i in 1 2 3 4 5 6 7 8 9 10; do
             make ARCH=arm64 LLVM=1 KCFLAGS=-Wno-error -j$(nproc) Image dtbs > build_output.log 2>&1 && break
             echo "=== attempt $i failed; last errors: ==="
             grep -E "error:|Error [12]" build_output.log | tail -20

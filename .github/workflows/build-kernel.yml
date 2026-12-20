@@ -51,7 +51,8 @@ jobs:
             --enable CONFIG_SND_SOC_SAMSUNG_ABOX \
             --enable CONFIG_SND_SOC_SAMSUNG_EXYNOS3830_AUD3004X \
             --enable CONFIG_MUIC \
-            --enable CONFIG_MUIC_NOTIFIER
+            --enable CONFIG_MUIC_NOTIFIER \
+            --disable CONFIG_MUIC_COMMON_SYSFS
           grep -E 'CONFIG_CMDLINE=|CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=' .config
       - name: Re-olddefconfig
         run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig

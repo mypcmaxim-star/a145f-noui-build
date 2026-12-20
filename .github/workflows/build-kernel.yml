@@ -40,7 +40,8 @@ jobs:
             --enable CONFIG_MMC_DW \
             --enable CONFIG_MMC_DW_EXYNOS \
             --enable CONFIG_EXYNOS_PM_QOS \
-            --enable CONFIG_EXT4_FS
+            --enable CONFIG_EXT4_FS \
+            --disable CONFIG_EXYNOS_CPUPM
           grep -E 'CONFIG_CMDLINE=|CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=' .config
       - name: Re-olddefconfig
         run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig

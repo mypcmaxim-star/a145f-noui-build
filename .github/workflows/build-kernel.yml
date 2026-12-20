@@ -68,6 +68,8 @@ jobs:
             --enable CONFIG_CAL_IF \
             --enable CONFIG_CMUCAL \
             --enable CONFIG_EXYNOS_PMU \
+            --enable CONFIG_PMUCAL_CP \
+            --enable CONFIG_PMUCAL_GNSS \
             --enable CONFIG_MMC_CQHCI
           grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=|CONFIG_DEBUG_SNAPSHOT=|CONFIG_CAL_IF=|CONFIG_CMUCAL=|CONFIG_EXYNOS_PMU=|CONFIG_MMC_CQHCI=' .config
       - name: Re-olddefconfig
@@ -75,7 +77,7 @@ jobs:
       - name: Build (with transient-failure retries)
         run: |
           cd kernel
-          for i in 1 2 3 4 5 6 7 8 9 10; do
+          for i in $(seq 1 15); do
             make ARCH=arm64 LLVM=1 KCFLAGS=-Wno-error -j$(nproc) Image dtbs > build_output.log 2>&1 && break
             echo "=== attempt $i failed; last errors: ==="
             grep -E "error:|Error [12]" build_output.log | tail -20

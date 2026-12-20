@@ -24,7 +24,7 @@ jobs:
           git clone --depth 1 https://github.com/clangsdorff/langsdorffkernel.git kernel
           ls kernel/arch/arm64/configs/ | grep -iE "a14|exynos850" || true
       - name: Nuke -Werror from all makefiles
-        run: grep -rl --include="Makefile*" --include="Kbuild*" --include="*.mk" -e "-Werror" kernel 2>/dev/null | xargs -r sed -i "s/-Werror=[a-zA-Z_-]*//g; s/-Werror//g"
+        run: grep -rl --include="Makefile*" --include="Kbuild*" --include="*.mk" -e "-Werror" kernel 2>/dev/null | xargs -r sed -i "s/-Werror-implicit-function-declaration//g; s/-Werror=[a-zA-Z_-]*//g; s/-Werror//g"
       - name: Apply sysbusy patch
         run: sed -i "s/static cpn_next_cpu/static int cpn_next_cpu/" kernel/sched/ems/sysbusy.c || true
       - name: Install proven config

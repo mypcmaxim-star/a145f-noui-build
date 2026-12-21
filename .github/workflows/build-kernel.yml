@@ -27,6 +27,24 @@ jobs:
         run: grep -rl --include="Makefile*" --include="Kbuild*" --include="*.mk" -e "-Werror" kernel 2>/dev/null | xargs -r sed -i "s/-Werror-implicit-function-declaration//g; s/-Werror=[a-zA-Z_-]*//g; s/-Werror//g"
       - name: Apply sysbusy patch
         run: sed -i "s/static cpn_next_cpu/static int cpn_next_cpu/" kernel/sched/ems/sysbusy.c || true
+      - name: Disable Samsung debug-snapshot crash path at source (M2)
+        run: |
+          cd kernel
+          F=drivers/soc/samsung/debug/debug-snapshot.c
+          chmod u+w "$F"
+          python3 - <<'PY'
+          p = 'drivers/soc/samsung/debug/debug-snapshot.c'
+          s = open(p).read()
+          old = 'core_initcall(dbg_snapshot_init);'
+          assert old in s, 'core_initcall marker missing'
+          s = s.replace(old, '/* M2: dbg_snapshot_initcall disabled - crashes on A145F */', 1)
+          sig = 'void dbg_snapshot_scratch_reg(unsigned int val)\n{\n'
+          assert sig in s, 'scratch_reg signature missing'
+          s = s.replace(sig, sig + '\treturn; /* M2: skip bad PMU scratch write */\n', 1)
+          open(p, 'w').write(s)
+          print('M2 source patch applied: initcall disabled + scratch SFR write no-op')
+          PY
+          grep -n 'M2:' "$F"
       - name: Install proven config
         run: cp proven.config kernel/.config
       - name: Apply Linux-native root config
@@ -63,8 +81,8 @@ jobs:
             --disable CONFIG_DEBUG_INFO_BTF \
             --disable CONFIG_EXYNOS_CPUPM \
             --enable CONFIG_EXYNOS_DEBUG \
-            --disable CONFIG_DEBUG_SNAPSHOT \
-            --disable CONFIG_DEBUG_SNAPSHOT_API \
+            --enable CONFIG_DEBUG_SNAPSHOT \
+            --enable CONFIG_DEBUG_SNAPSHOT_API \
             --enable CONFIG_CAL_IF \
             --enable CONFIG_CMUCAL \
             --enable CONFIG_EXYNOS_PMU \

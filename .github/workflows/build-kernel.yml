@@ -45,6 +45,24 @@ jobs:
           print('M2 source patch applied: initcall disabled + scratch SFR write no-op')
           PY
           grep -n 'M2:' "$F"
+      - name: Header fallback for debug-snapshot-log numeric configs (DEBUG_SNAPSHOT=n fallout)
+        run: |
+          cd kernel
+          F=include/soc/samsung/debug-snapshot-log.h
+          chmod u+w "$F"
+          python3 - <<'PY'
+          p = 'include/soc/samsung/debug-snapshot-log.h'
+          s = open(p).read()
+          old1 = '#define DSS_DOMAIN_NUM\t\t\tCONFIG_DEBUG_SNAPSHOT_FREQ_DOMAIN_NUM'
+          old2 = '#define DSS_LOG_MAX_NUM\t\t\tCONFIG_DEBUG_SNAPSHOT_LOG_ITEM_SIZE'
+          assert old1 in s, 'DSS_DOMAIN_NUM marker missing'
+          assert old2 in s, 'DSS_LOG_MAX_NUM marker missing'
+          s = s.replace(old1, '#define DSS_DOMAIN_NUM\t\t\t32 /* M2: literal fallback (DEBUG_SNAPSHOT=n), proven.config value */', 1)
+          s = s.replace(old2, '#define DSS_LOG_MAX_NUM\t\t\t1024 /* M2: literal fallback (DEBUG_SNAPSHOT=n), proven.config value */', 1)
+          open(p, 'w').write(s)
+          print('M2 header fallback applied: DSS_DOMAIN_NUM=32 DSS_LOG_MAX_NUM=1024 (inert array-size ints, zero code)')
+          PY
+          grep -n 'M2:' "$F"
       - name: Install proven config
         run: cp proven.config kernel/.config
       - name: Apply Linux-native root config

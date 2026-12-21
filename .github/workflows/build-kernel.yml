@@ -101,6 +101,26 @@ jobs:
             --disable CONFIG_SEC_DEBUG_BUG_ON_SLUB_CORRUPTION \
             --disable CONFIG_SEC_DEBUG_AVOID_UNNECESSARY_TRAP \
             --disable CONFIG_SEC_DEBUG_WORKQUEUE_LOCKUP_PANIC \
+            --disable CONFIG_SEC_DEBUG_HW_PARAM \
+            --disable CONFIG_SEC_DEBUG_RESET_REASON \
+            --disable CONFIG_SEC_DEBUG_WATCHDOGD_FOOTPRINT \
+            --disable CONFIG_SEC_DEBUG_DTASK \
+            --disable CONFIG_SEC_DEBUG_SOFTDOG_PWDT \
+            --disable CONFIG_SEC_DEBUG_SOFTDOG \
+            --disable CONFIG_SEC_DEBUG_SCHED_INFO \
+            --disable CONFIG_SEC_DEBUG_WQ_LOCKUP_INFO \
+            --disable CONFIG_SEC_DEBUG_STACKTRACE \
+            --disable CONFIG_SEC_DEBUG_HARDLOCKUP_INFO \
+            --disable CONFIG_SEC_DEBUG_COREDUMP \
+            --disable CONFIG_SEC_DEBUG_SCHED_REPORT \
+            --disable CONFIG_SEC_DEBUG_TSP_LOG \
+            --disable CONFIG_SEC_DEBUG_SYSRQ_KMSG \
+            --disable CONFIG_DEBUG_SNAPSHOT_SFRDUMP \
+            --disable CONFIG_DEBUG_SNAPSHOT_QUICKDUMP \
+            --disable CONFIG_DEBUG_SNAPSHOT_DEBUG_KINFO \
+            --disable CONFIG_EXYNOS_DEBUG_TEST \
+            --disable CONFIG_EXYNOS_ECC_HANDLER \
+            --disable CONFIG_EXYNOS_TZASC_FAIL_DETECTOR \
             --enable CONFIG_DRV_SAMSUNG \
             --enable CONFIG_SEC_ABC \
             --enable CONFIG_SEC_PMIC_PWRKEY \
@@ -147,6 +167,10 @@ jobs:
             --disable CONFIG_ARM_EXYNOS_DEVFREQ \
             --enable CONFIG_EXYNOS_PD_EL3 \
             --set-str CONFIG_CMDLINE "earlycon=ramcon,0xf0000000 keep_bootcon root=/dev/mmcblk0p35 rootwait rw init=/sbin/init console=ram"
+          # belt-and-braces: sweep ANY straggler SEC_DEBUG*/DEBUG_SNAPSHOT*/EXYNOS_DEBUG* symbol (proven.config sets =m which olddefconfig keeps)
+          sed -i -E 's/^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|EXYNOS_ITMON|EXYNOS_CORESIGHT|EXYNOS_ECC_HANDLER|EXYNOS_SDM|EXYNOS_SSLD|EXYNOS_HARDLOCKUP_WATCHDOG)[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
+          sed -i -E 's/^(CONFIG_SEC_DEBUG[A-Z_0-9]*)=.*/# CONFIG_\1 is not set/' .config
+          grep -E '^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG)[A-Z_0-9]*)=' .config && (echo 'STRAGGLER DEBUG CONFIG SURVIVED'; exit 1) || echo 'no debug-family config active in .config'
           grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=|CONFIG_EXYNOS_PMU=|CONFIG_MMC_CQHCI=|CONFIG_CMDLINE=|CONFIG_CMDLINE_EXTEND=|CONFIG_CMDLINE_FORCE=|CONFIG_EXYNOS_PD_EL3=' .config || true
           echo "=== debug family must be OFF ==="
           grep -E 'CONFIG_(SEC_DEBUG|SEC_DEBUG_BASE|EXYNOS_DEBUG|DEBUG_SNAPSHOT|EXYNOS_HARDLOCKUP_WATCHDOG|EXYNOS_CORESIGHT|EXYNOS_ITMON|EXYNOS_SDM|EXYNOS_SSLD|CAL_IF|CMUCAL|PMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|MALI_EXYNOS_DEBUG)[=m ]' .config || echo 'all debug-family configs absent/none — good'

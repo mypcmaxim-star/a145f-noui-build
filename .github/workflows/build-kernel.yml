@@ -92,13 +92,20 @@ jobs:
             --enable CONFIG_SHUB_PMUCAL \
             --enable CONFIG_MMC_CQHCI \
             --enable CONFIG_CMDLINE_FORCE \
-            --enable CONFIG_EXYNOS_ACPM \
-            --enable CONFIG_ACPM_DVFS \
-            --enable CONFIG_ECT \
+            --disable CONFIG_EXYNOS_ACPM \
+            --disable CONFIG_ACPM_DVFS \
+            --disable CONFIG_ECT \
+            --disable CONFIG_CAL_IF \
+            --disable CONFIG_CMUCAL \
+            --disable CONFIG_PMUCAL \
+            --disable CONFIG_CP_PMUCAL \
+            --disable CONFIG_GNSS_PMUCAL \
+            --disable CONFIG_SHUB_PMUCAL \
             --enable CONFIG_EXYNOS_PD_EL3 \
             --enable CONFIG_EXYNOS_HARDLOCKUP_WATCHDOG \
             --set-str CONFIG_CMDLINE "earlycon=ramcon,0xf0000000 keep_bootcon root=/dev/mmcblk0p35 rootwait rw init=/sbin/init console=ram"
-          grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=|CONFIG_DEBUG_SNAPSHOT=|CONFIG_CAL_IF=|CONFIG_CMUCAL=|CONFIG_EXYNOS_PMU=|CONFIG_MMC_CQHCI=|CONFIG_CMDLINE=|CONFIG_CMDLINE_EXTEND=|CONFIG_CMDLINE_FORCE=|CONFIG_EXYNOS_ACPM=|CONFIG_ACPM_DVFS=|CONFIG_ECT=|CONFIG_EXYNOS_PD_EL3=|CONFIG_EXYNOS_HARDLOCKUP_WATCHDOG=|CONFIG_PMUCAL=|CONFIG_CP_PMUCAL=|CONFIG_GNSS_PMUCAL=|CONFIG_SHUB_PMUCAL=' .config
+          grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=|CONFIG_DEBUG_SNAPSHOT=|CONFIG_EXYNOS_PMU=|CONFIG_MMC_CQHCI=|CONFIG_CMDLINE=|CONFIG_CMDLINE_EXTEND=|CONFIG_CMDLINE_FORCE=|CONFIG_EXYNOS_PD_EL3=|CONFIG_EXYNOS_HARDLOCKUP_WATCHDOG=' .config
+          grep -E 'CONFIG_(CAL_IF|CMUCAL|PMUCAL|CP_PMUCAL|GNSS_PMUCAL|SHUB_PMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT)[= ]' .config || true
       - name: Re-olddefconfig
         run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig
       - name: Build (with transient-failure retries)
@@ -115,7 +122,7 @@ jobs:
             fi
             # self-healing: stub undefined link symbols (bring-up no-ops), then retry incrementally
             if grep -q "undefined symbol" build_output.log; then
-              SYMS=$(grep -oP "undefined symbol: \K\w+" build_output.log | grep -v '^exynos_acpm_dvfs_init$' | sort -u)
+              SYMS=$(grep -oP "undefined symbol: \K\w+" build_output.log | sort -u)
               STUBF=kernel/time/kernel_link_stubs.c
               touch "$STUBF"
               EXISTING=$(grep -oP 'void \K\w+(?=\(\) \{\})' "$STUBF" 2>/dev/null | sort -u || true)

@@ -101,11 +101,12 @@ jobs:
             --disable CONFIG_CP_PMUCAL \
             --disable CONFIG_GNSS_PMUCAL \
             --disable CONFIG_SHUB_PMUCAL \
+            --disable CONFIG_ARM_EXYNOS_DEVFREQ \
             --enable CONFIG_EXYNOS_PD_EL3 \
             --enable CONFIG_EXYNOS_HARDLOCKUP_WATCHDOG \
             --set-str CONFIG_CMDLINE "earlycon=ramcon,0xf0000000 keep_bootcon root=/dev/mmcblk0p35 rootwait rw init=/sbin/init console=ram"
           grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=|CONFIG_DEBUG_SNAPSHOT=|CONFIG_EXYNOS_PMU=|CONFIG_MMC_CQHCI=|CONFIG_CMDLINE=|CONFIG_CMDLINE_EXTEND=|CONFIG_CMDLINE_FORCE=|CONFIG_EXYNOS_PD_EL3=|CONFIG_EXYNOS_HARDLOCKUP_WATCHDOG=' .config
-          grep -E 'CONFIG_(CAL_IF|CMUCAL|PMUCAL|CP_PMUCAL|GNSS_PMUCAL|SHUB_PMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT)[= ]' .config || true
+          grep -E 'CONFIG_(CAL_IF|CMUCAL|PMUCAL|CP_PMUCAL|GNSS_PMUCAL|SHUB_PMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|ARM_EXYNOS_DEVFREQ)[= ]' .config || true
       - name: Re-olddefconfig
         run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig
       - name: Build (with transient-failure retries)

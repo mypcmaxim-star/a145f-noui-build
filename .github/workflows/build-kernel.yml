@@ -63,15 +63,17 @@ jobs:
             --disable CONFIG_DEBUG_INFO_BTF \
             --disable CONFIG_EXYNOS_CPUPM \
             --enable CONFIG_EXYNOS_DEBUG \
-            --enable CONFIG_DEBUG_SNAPSHOT \
-            --enable CONFIG_DEBUG_SNAPSHOT_API \
+            --disable CONFIG_DEBUG_SNAPSHOT \
+            --disable CONFIG_DEBUG_SNAPSHOT_API \
             --enable CONFIG_CAL_IF \
             --enable CONFIG_CMUCAL \
             --enable CONFIG_EXYNOS_PMU \
             --enable CONFIG_PMUCAL_CP \
             --enable CONFIG_PMUCAL_GNSS \
-            --enable CONFIG_MMC_CQHCI
-          grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=|CONFIG_DEBUG_SNAPSHOT=|CONFIG_CAL_IF=|CONFIG_CMUCAL=|CONFIG_EXYNOS_PMU=|CONFIG_MMC_CQHCI=' .config
+            --enable CONFIG_MMC_CQHCI \
+            --enable CONFIG_CMDLINE_EXTEND \
+            --set-str CONFIG_CMDLINE "stack_depot_disable=on kasan.stacktrace=off kvm-arm.mode=protected cgroup_disable=pressure cgroup.memory=nokmem earlycon=ramcon,0xf0000000 keep_bootcon root=/dev/mmcblk0p35 rootwait rw init=/sbin/init console=ram"
+          grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=|CONFIG_DEBUG_SNAPSHOT=|CONFIG_CAL_IF=|CONFIG_CMUCAL=|CONFIG_EXYNOS_PMU=|CONFIG_MMC_CQHCI=|CONFIG_CMDLINE=|CONFIG_CMDLINE_EXTEND=' .config
       - name: Re-olddefconfig
         run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig
       - name: Build (with transient-failure retries)

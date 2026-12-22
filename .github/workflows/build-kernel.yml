@@ -159,6 +159,8 @@ jobs:
             --enable CONFIG_KEXEC \
             --enable CONFIG_KEXEC_CORE \
             --disable CONFIG_CRASH_DUMP \
+            --set-str CONFIG_LOCALVERSION "-v9host" \
+            --enable CONFIG_LOCALVERSION_AUTO \
             --disable CONFIG_EXYNOS_ACPM \
             --disable CONFIG_ACPM_DVFS \
             --disable CONFIG_ECT \
@@ -174,8 +176,7 @@ jobs:
           # belt-and-braces: sweep ANY straggler SEC_DEBUG*/DEBUG_SNAPSHOT*/EXYNOS_DEBUG* symbol (proven.config sets =m which olddefconfig keeps)
           sed -i -E 's/^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|EXYNOS_ITMON|EXYNOS_CORESIGHT|EXYNOS_ECC_HANDLER|EXYNOS_SDM|EXYNOS_SSLD|EXYNOS_HARDLOCKUP_WATCHDOG)[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
           sed -i -E 's/^(CONFIG_SEC_DEBUG[A-Z_0-9]*)=.*/# CONFIG_\1 is not set/' .config
-          # M6: kill the built-in Android initramfs that shadowed root= (run-70 panic: builtin init exited)
-          # RUN-73 HOST DECISION: BLK_DEV_INITRD=n and INITRAMFS_SOURCE="" are NOT carried here.
+          # RUN-73 HOST DECISION (carried through run 74 → 75): BLK_DEV_INITRD=n and INITRAMFS_SOURCE="" are NOT carried here.
           # This kernel is the GSI HOST (boots Android like the langsdorff bundle does):
           # the bundle that booted the GSI in flash session 13 has INITRD=y + the defconfig
           # built-in initramfs, and sboot injects root=/dev/ram0 + the recovery ramdisk
@@ -183,10 +184,11 @@ jobs:
           # sboot's root=/dev/ram0 with no initrd machinery -> no-root boot failure.
           sed -i -E 's/^(CONFIG_INITRAMFS_SOURCE)=.*/CONFIG_INITRAMFS_SOURCE=""/' .config
           grep -E '^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG)[A-Z_0-9]*)=' .config && (echo 'STRAGGLER DEBUG CONFIG SURVIVED'; exit 1) || echo 'no debug-family config active in .config'
-          grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=|CONFIG_EXYNOS_PMU=|CONFIG_MMC_CQHCI=|CONFIG_CMDLINE=|CONFIG_CMDLINE_EXTEND=|CONFIG_CMDLINE_FORCE=|CONFIG_EXYNOS_PD_EL3=|CONFIG_KEXEC=|CONFIG_KEXEC_CORE=|CONFIG_CRASH_DUMP=|CONFIG_BLK_DEV_INITRD=|CONFIG_INITRAMFS_SOURCE=' .config || true
-          echo "=== KEXEC proof lines (run-74: CRASH_DUMP disabled, KEXEC/KEXEC_CORE stay) ==="
+          grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=|CONFIG_EXYNOS_PMU=|CONFIG_MMC_CQHCI=|CONFIG_CMDLINE=|CONFIG_CMDLINE_EXTEND=|CONFIG_CMDLINE_FORCE=|CONFIG_EXYNOS_PD_EL3=|CONFIG_KEXEC=|CONFIG_KEXEC_CORE=|CONFIG_CRASH_DUMP=|CONFIG_BLK_DEV_INITRD=|CONFIG_INITRAMFS_SOURCE=|CONFIG_LOCALVERSION=' .config || true
+          echo "=== KEXEC proof lines (run-75: attribution build; config byte-identical to run-74, LOCALVERSION marker added) ==="
           grep -E '^CONFIG_KEXEC=|^CONFIG_KEXEC_CORE=' .config || { echo 'KEXEC CONFIG MISSING'; exit 1; }
-          grep -E '^CONFIG_CRASH_DUMP=' .config && { echo 'CRASH_DUMP still enabled'; exit 1; } || echo 'CONFIG_CRASH_DUMP not set — good (run-74 bisect: crash-dump off)'
+          grep -E '^CONFIG_CRASH_DUMP=' .config && { echo 'CRASH_DUMP still enabled'; exit 1; } || echo 'CONFIG_CRASH_DUMP not set — good (run-74 bisect state carried)'
+          grep -E '^CONFIG_LOCALVERSION=' .config || { echo 'LOCALVERSION MARKER MISSING'; exit 1; }
           echo "=== CMDLINE must NOT force a Linux root (host kernel boots Android) ==="
           grep -E '^CONFIG_CMDLINE=' .config
           grep -q 'root=/dev/mmcblk0p35' .config && { echo 'Linux root= leaked into host kernel cmdline'; exit 1; } || echo 'no root= in CONFIG_CMDLINE - good'
@@ -211,7 +213,7 @@ jobs:
             # self-healing: stub undefined link symbols (bring-up no-ops), then retry incrementally
             if grep -q "undefined symbol" build_output.log; then
               SYMS=$(grep -oP "undefined symbol: \K\w+" build_output.log | sort -u)
-              STUBF=kernel/time/kernel_link_stubs.c
+              STUBF=kernel/kernel_link_stubs.c
               touch "$STUBF"
               EXISTING=$(grep -oP 'void \K\w+(?=\(\) \{\})' "$STUBF" 2>/dev/null | sort -u || true)
               NEW=$(comm -13 <(echo "$EXISTING") <(echo "$SYMS") || true)
@@ -221,11 +223,20 @@ jobs:
               else
                 echo "no new symbols to stub — link failure is not symbol-related"
               fi
-              chmod u+w kernel/time/Makefile
-              grep -q kernel_link_stubs kernel/time/Makefile || echo 'obj-y += kernel_link_stubs.o' >> kernel/time/Makefile
+              chmod u+w Makefile
+              grep -q kernel_link_stubs Makefile || echo 'obj-y += kernel_link_stubs.o' >> Makefile
             fi
             sleep 5
           done
+      - name: Banner attribution proof (run-75 pass criterion)
+        run: |
+          cd kernel
+          echo "=== kernel release string ==="
+          make ARCH=arm64 LLVM=1 kernelrelease
+          echo "=== banner string search in Image ==="
+          grep -aob 'Linux version 5.10.276-v9host' arch/arm64/boot/Image | head -3 || { echo 'ATTRIBUTION MARKER v9host ABSENT FROM BANNER'; exit 1; }
+          echo "=== full banner ==="
+          grep -ao 'Linux version [ -~]\{20,120\}' arch/arm64/boot/Image | head -1
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v4

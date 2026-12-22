@@ -158,7 +158,7 @@ jobs:
             --enable CONFIG_CMDLINE_EXTEND \
             --enable CONFIG_KEXEC \
             --enable CONFIG_KEXEC_CORE \
-            --enable CONFIG_CRASH_DUMP \
+            --disable CONFIG_CRASH_DUMP \
             --disable CONFIG_EXYNOS_ACPM \
             --disable CONFIG_ACPM_DVFS \
             --disable CONFIG_ECT \
@@ -184,8 +184,9 @@ jobs:
           sed -i -E 's/^(CONFIG_INITRAMFS_SOURCE)=.*/CONFIG_INITRAMFS_SOURCE=""/' .config
           grep -E '^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG)[A-Z_0-9]*)=' .config && (echo 'STRAGGLER DEBUG CONFIG SURVIVED'; exit 1) || echo 'no debug-family config active in .config'
           grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=|CONFIG_EXYNOS_PMU=|CONFIG_MMC_CQHCI=|CONFIG_CMDLINE=|CONFIG_CMDLINE_EXTEND=|CONFIG_CMDLINE_FORCE=|CONFIG_EXYNOS_PD_EL3=|CONFIG_KEXEC=|CONFIG_KEXEC_CORE=|CONFIG_CRASH_DUMP=|CONFIG_BLK_DEV_INITRD=|CONFIG_INITRAMFS_SOURCE=' .config || true
-          echo "=== KEXEC proof lines (run-73 host kernel) ==="
-          grep -E '^CONFIG_KEXEC=|^CONFIG_KEXEC_CORE=|^CONFIG_CRASH_DUMP=' .config || { echo 'KEXEC CONFIG MISSING'; exit 1; }
+          echo "=== KEXEC proof lines (run-74: CRASH_DUMP disabled, KEXEC/KEXEC_CORE stay) ==="
+          grep -E '^CONFIG_KEXEC=|^CONFIG_KEXEC_CORE=' .config || { echo 'KEXEC CONFIG MISSING'; exit 1; }
+          grep -E '^CONFIG_CRASH_DUMP=' .config && { echo 'CRASH_DUMP still enabled'; exit 1; } || echo 'CONFIG_CRASH_DUMP not set — good (run-74 bisect: crash-dump off)'
           echo "=== CMDLINE must NOT force a Linux root (host kernel boots Android) ==="
           grep -E '^CONFIG_CMDLINE=' .config
           grep -q 'root=/dev/mmcblk0p35' .config && { echo 'Linux root= leaked into host kernel cmdline'; exit 1; } || echo 'no root= in CONFIG_CMDLINE - good'

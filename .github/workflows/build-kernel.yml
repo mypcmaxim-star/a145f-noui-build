@@ -213,7 +213,7 @@ jobs:
             # self-healing: stub undefined link symbols (bring-up no-ops), then retry incrementally
             if grep -q "undefined symbol" build_output.log; then
               SYMS=$(grep -oP "undefined symbol: \K\w+" build_output.log | sort -u)
-              STUBF=kernel/kernel_link_stubs.c
+              STUBF=kernel/time/kernel_link_stubs.c
               touch "$STUBF"
               EXISTING=$(grep -oP 'void \K\w+(?=\(\) \{\})' "$STUBF" 2>/dev/null | sort -u || true)
               NEW=$(comm -13 <(echo "$EXISTING") <(echo "$SYMS") || true)
@@ -223,8 +223,8 @@ jobs:
               else
                 echo "no new symbols to stub — link failure is not symbol-related"
               fi
-              chmod u+w Makefile
-              grep -q kernel_link_stubs Makefile || echo 'obj-y += kernel_link_stubs.o' >> Makefile
+              chmod u+w kernel/time/Makefile
+              grep -q kernel_link_stubs kernel/time/Makefile || echo 'obj-y += kernel_link_stubs.o' >> kernel/time/Makefile
             fi
             sleep 5
           done

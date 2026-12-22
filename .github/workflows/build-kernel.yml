@@ -155,6 +155,8 @@ jobs:
             --enable CONFIG_SHUB_PMUCAL \
             --enable CONFIG_MMC_CQHCI \
             --enable CONFIG_CMDLINE_FORCE \
+            --disable CONFIG_BLK_DEV_INITRD \
+            --set-str CONFIG_INITRAMFS_SOURCE "" \
             --disable CONFIG_EXYNOS_ACPM \
             --disable CONFIG_ACPM_DVFS \
             --disable CONFIG_ECT \
@@ -170,6 +172,10 @@ jobs:
           # belt-and-braces: sweep ANY straggler SEC_DEBUG*/DEBUG_SNAPSHOT*/EXYNOS_DEBUG* symbol (proven.config sets =m which olddefconfig keeps)
           sed -i -E 's/^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|EXYNOS_ITMON|EXYNOS_CORESIGHT|EXYNOS_ECC_HANDLER|EXYNOS_SDM|EXYNOS_SSLD|EXYNOS_HARDLOCKUP_WATCHDOG)[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
           sed -i -E 's/^(CONFIG_SEC_DEBUG[A-Z_0-9]*)=.*/# CONFIG_\1 is not set/' .config
+          # M6: kill the built-in Android initramfs that shadowed root= (run-70 panic: builtin init exited)
+          sed -i -E 's/^(CONFIG_INITRAMFS_SOURCE)=.*/CONFIG_INITRAMFS_SOURCE=""/' .config
+          sed -i -E 's/^(CONFIG_BLK_DEV_INITRD)=.*/# CONFIG_BLK_DEV_INITRD is not set/' .config
+          grep -E 'CONFIG_BLK_DEV_INITRD=|CONFIG_INITRAMFS_SOURCE=' .config && (echo 'INITRAMFS CONFIG SURVIVED'; exit 1) || echo 'no initramfs config active in .config — good'
           grep -E '^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG)[A-Z_0-9]*)=' .config && (echo 'STRAGGLER DEBUG CONFIG SURVIVED'; exit 1) || echo 'no debug-family config active in .config'
           grep -E 'CONFIG_MMC_DW=|CONFIG_EXYNOS_PM_QOS=|CONFIG_EXT4_FS=|CONFIG_EXYNOS_PMU=|CONFIG_MMC_CQHCI=|CONFIG_CMDLINE=|CONFIG_CMDLINE_EXTEND=|CONFIG_CMDLINE_FORCE=|CONFIG_EXYNOS_PD_EL3=' .config || true
           echo "=== debug family must be OFF ==="

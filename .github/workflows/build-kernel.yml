@@ -170,7 +170,7 @@ jobs:
             --disable CONFIG_SHUB_PMUCAL \
             --disable CONFIG_ARM_EXYNOS_DEVFREQ \
             --enable CONFIG_EXYNOS_PD_EL3 \
-            --set-str CONFIG_CMDLINE "earlycon=ramcon,0xf0000000 keep_bootcon root=/dev/mmcblk0p35 rootwait rw init=/sbin/init console=ram"
+            --set-str CONFIG_CMDLINE "stack_depot_disable=on kasan.stacktrace=off kvm-arm.mode=protected cgroup_disable=pressure cgroup.memory=nokmem"
           # belt-and-braces: sweep ANY straggler SEC_DEBUG*/DEBUG_SNAPSHOT*/EXYNOS_DEBUG* symbol (proven.config sets =m which olddefconfig keeps)
           sed -i -E 's/^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|EXYNOS_ITMON|EXYNOS_CORESIGHT|EXYNOS_ECC_HANDLER|EXYNOS_SDM|EXYNOS_SSLD|EXYNOS_HARDLOCKUP_WATCHDOG)[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
           sed -i -E 's/^(CONFIG_SEC_DEBUG[A-Z_0-9]*)=.*/# CONFIG_\1 is not set/' .config

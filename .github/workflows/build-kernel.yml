@@ -192,7 +192,7 @@ jobs:
           sed -i -E 's/^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|EXYNOS_ITMON|EXYNOS_CORESIGHT|EXYNOS_ECC_HANDLER|EXYNOS_SDM|EXYNOS_SSLD|EXYNOS_HARDLOCKUP_WATCHDOG)[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
           sed -i -E 's/^(CONFIG_SEC_DEBUG[A-Z_0-9]*)=.*/# CONFIG_\1 is not set/' .config
           # RUN-80: built-in initramfs = OUR tree (INITRAMFS_SOURCE must survive olddefconfig!)
-          sed -i -E "s|^(CONFIG_INITRAMFS_SOURCE)=.*|CONFIG_INITRAMFS_SOURCE=\"\$(pwd)/initramfs_list.txt\"|" .config
+          sed -i -E 's|^(CONFIG_INITRAMFS_SOURCE)=.*|CONFIG_INITRAMFS_SOURCE="'"$(pwd)"'/initramfs_list.txt"|' .config
           sed -i -E 's|^(# )?CONFIG_INITRAMFS_FORCE.*|CONFIG_INITRAMFS_FORCE=y|' .config
           sed -i -E 's/^(CONFIG_BOOT_CONFIG)=.*/# CONFIG_BOOT_CONFIG is not set/' .config
           # BLK_DEV_INITRD must stay y (the mechanism works; content is ours)

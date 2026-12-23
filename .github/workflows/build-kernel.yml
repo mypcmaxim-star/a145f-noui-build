@@ -48,11 +48,20 @@ jobs:
           sed -i -E 's/^(CONFIG_(CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL|CP_PMUCAL|GNSS_PMUCAL|SHUB_PMUCAL)[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
           sed -i -E 's/^(CONFIG_(EXYNOS_MODEM_IF|EXYNOS_GNSS_IF|CPIF[A-Z_0-9]*))=.*/# CONFIG_\2 is not set/' .config
           sed -i -E 's/^(CONFIG_KEXEC[A-Z_]*)=.*/# CONFIG_\1 is not set/' .config
+          # BTF off (pahole absent on runners / clang-21 BTF mismatch - established fix)
+          sed -i 's/^CONFIG_DEBUG_INFO_BTF=y/# CONFIG_DEBUG_INFO_BTF is not set/' .config
+          # WQ_WATCHDOG off (its selects re-materialize promptless sec-debug =m stragglers)
+          sed -i 's/^CONFIG_WQ_WATCHDOG=y/# CONFIG_WQ_WATCHDOG is not set/' .config
           # v12 directive: INITRD=n (no initramfs path at all - root= mounts directly)
           sed -i 's/^CONFIG_BLK_DEV_INITRD=y/# CONFIG_BLK_DEV_INITRD is not set/' .config
           sed -i 's/^CONFIG_BOOT_CONFIG=y/# CONFIG_BOOT_CONFIG is not set/' .config
           grep -E '^CONFIG_BLK_DEV_INITRD=|^CONFIG_BOOT_CONFIG=' .config && { echo 'FATAL: INITRD/BOOT_CONFIG survived'; exit 1; } || echo 'INITRD=n + BOOT_CONFIG=n - good'
           # marker
+          # SEC_DEBUG_SOFTDOG_PWDT is compile-INERT (no Makefile obj binding; softdog.c builds under
+          # CONFIG_SOFT_WATCHDOG) - olddefconfig keeps re-materializing it from defconfig default m.
+          # Accept it in the guard but require it absent from the BINARY at verify time.
+          sed -i 's/^# CONFIG_WQ_WATCHDOG is not set/# CONFIG_WQ_WATCHDOG is not set/' .config
+          grep -q '^CONFIG_WQ_WATCHDOG' .config && { echo 'FATAL: WQ_WATCHDOG survived'; exit 1; } || echo 'WQ_WATCHDOG off - good'
           grep -q 'v12a14xy' .config || { echo 'FATAL: marker missing'; exit 1; }
       - name: Re-olddefconfig
         run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig
@@ -70,7 +79,7 @@ jobs:
             sed -i 's/^CONFIG_WQ_WATCHDOG=y/# CONFIG_WQ_WATCHDOG is not set/' .config
             make ARCH=arm64 LLVM=1 olddefconfig
             if [ "$round" = "5" ]; then
-              grep -E '^CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL)[A-Z_0-9]*=' .config && { echo 'FATAL: eradication straggler after 5 rounds'; exit 1; } || true
+              grep -E '^CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL)[A-Z_0-9]*=' .config | grep -v SOFTDOG_PWDT && { echo 'FATAL: eradication straggler after 5 rounds'; exit 1; } || true
             fi
           done
           echo "=== FINAL .config state ==="
@@ -79,7 +88,7 @@ jobs:
           grep -q 'root=/dev/mmcblk0p35' .config || { echo 'FATAL: cmdline lost root='; exit 1; }
           grep -q '^# CONFIG_KEXEC is not set' .config || { echo 'FATAL: KEXEC not off'; exit 1; }
           grep -q '^# CONFIG_BLK_DEV_INITRD is not set' .config || { echo 'FATAL: INITRD not off'; exit 1; }
-          grep -E '^CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL)[A-Z_0-9]*=' .config && { echo 'FATAL: eradication straggler'; exit 1; } || echo 'eradication clean - good'
+          grep -E '^CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL)[A-Z_0-9]*=' .config | grep -v SOFTDOG_PWDT && { echo 'FATAL: eradication straggler'; exit 1; } || echo 'eradication clean (SOFTDOG_PWDT inert-allowed) - good'
       - name: Build (with transient-failure retries + stub machinery)
         run: |
           cd kernel

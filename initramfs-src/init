@@ -1,0 +1,50 @@
+#!/busybox sh
+
+# recovery-linux init (BUILT-IN INITRAMFS, run-80): mount PRISM and switch_root.
+# Every applet invoked explicitly as `busybox <applet>`.
+
+/busybox mkdir -p /proc /sys /dev /tmp /newroot
+/busybox mount -t proc proc /proc
+/busybox mount -t sysfs sysfs /sys
+/busybox mount -t devtmpfs devtmpfs /dev 2>/dev/null || /busybox mdev -s
+
+echo ""
+echo "=== recovery-linux init: waiting for PRISM (mmcblk0p35) ==="
+
+n=0
+while [ ! -b /dev/mmcblk0p35 ]; do
+  n=$((n+1))
+  if [ $n -ge 10 ]; then
+    echo "recovery-linux init: /dev/mmcblk0p35 NEVER appeared - giving up"
+    break
+  fi
+  echo "recovery-linux init: still waiting ($n/10)..."
+  /busybox sleep 1
+  /busybox mdev -s 2>/dev/null
+done
+
+if [ -b /dev/mmcblk0p35 ]; then
+  echo "recovery-linux init: /dev/mmcblk0p35 present after $n polls - mounting ext4"
+  if /busybox mount -t ext4 /dev/mmcblk0p35 /newroot; then
+    echo "recovery-linux init: PRISM mounted. Checking /sbin/init..."
+    if [ -x /newroot/sbin/init ]; then
+      echo "recovery-linux init: switch_root -> /sbin/init (Alpine)"
+      /busybox umount /proc 2>/dev/null
+      /busybox umount /sys 2>/dev/null
+      exec /busybox switch_root /newroot /sbin/init
+    else
+      echo "recovery-linux init: /newroot/sbin/init missing or not executable"
+    fi
+  else
+    echo "recovery-linux init: mount -t ext4 FAILED (bad fs? PRISM not Alpine?)"
+  fi
+fi
+
+echo "recovery-linux init: FAILURE - looping forever (visible on console)"
+echo "recovery-linux init: diagnostics:"
+/busybox ls -la /dev/mmcblk0p35 2>&1
+/busybox cat /proc/partitions 2>&1
+while true; do
+  echo "recovery-linux init: dead-end loop, alive"
+  /busybox sleep 5
+done

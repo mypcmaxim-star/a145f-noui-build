@@ -47,6 +47,8 @@ jobs:
           sed -i -E 's/^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|EXYNOS_ITMON|EXYNOS_CORESIGHT|EXYNOS_ECC_HANDLER|EXYNOS_SDM|EXYNOS_SSLD|EXYNOS_HARDLOCKUP_WATCHDOG)[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
           sed -i -E 's/^(CONFIG_(CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL|CP_PMUCAL|GNSS_PMUCAL|SHUB_PMUCAL)[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
           sed -i -E 's/^(CONFIG_(EXYNOS_MODEM_IF|EXYNOS_GNSS_IF|CPIF[A-Z_0-9]*))=.*/# CONFIG_\2 is not set/' .config
+          # camera/ISP modules: heavy Android camera stack, no value on Linux rootfs, known pablo-mem compile bug
+          sed -i -E 's/^(CONFIG_(VIDEO_EXYNOS_PABLO_ISP|PABLO_OBTE_SUPPORT|PABLO_V8[A-Z_0-9_]*|VIDEO_EXYNOS_CAMERA[A-Z_0-9_]*))=.*/# CONFIG_\2 is not set/' .config
           sed -i -E 's/^(CONFIG_KEXEC[A-Z_]*)=.*/# CONFIG_\1 is not set/' .config
           # BTF off (pahole absent on runners / clang-21 BTF mismatch - established fix)
           sed -i 's/^CONFIG_DEBUG_INFO_BTF=y/# CONFIG_DEBUG_INFO_BTF is not set/' .config

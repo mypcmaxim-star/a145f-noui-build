@@ -66,6 +66,8 @@ jobs:
             if [ -z "$STRAG" ]; then echo "round $round: eradication clean - good"; break; fi
             echo "round $round stragglers:"; echo "$STRAG"
             sed -i -E 's/^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL)[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
+            # select-source disable: WQ_WATCHDOG selects the =m stragglers (WQ_LOCKUP_INFO->SCHED_INFO->STACKTRACE)
+            sed -i 's/^CONFIG_WQ_WATCHDOG=y/# CONFIG_WQ_WATCHDOG is not set/' .config
             make ARCH=arm64 LLVM=1 olddefconfig
             if [ "$round" = "5" ]; then
               grep -E '^CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL)[A-Z_0-9]*=' .config && { echo 'FATAL: eradication straggler after 5 rounds'; exit 1; } || true

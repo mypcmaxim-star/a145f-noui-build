@@ -65,6 +65,17 @@ jobs:
           grep -n 'M2:' "$F"
       - name: Install proven config
         run: cp proven.config kernel/.config
+      - name: Copy OUR initramfs source into the kernel tree (run-80)
+        run: |
+          cp initramfs_list.txt kernel/initramfs_list.txt
+          cp -r initramfs-src kernel/initramfs-src
+          cd kernel
+          # gen_initramfs.sh + the Makefile resolve relative paths from kernel root;
+          # make them absolute to eliminate cwd ambiguity
+          ABS=$(pwd)
+          sed -i "s|initramfs-src/|$ABS/initramfs-src/|g" initramfs_list.txt
+          cat initramfs_list.txt
+          ls -la initramfs-src/
       - name: Apply Linux-native root config
         run: |
           cd kernel
@@ -155,8 +166,11 @@ jobs:
             --enable CONFIG_SHUB_PMUCAL \
             --enable CONFIG_MMC_CQHCI \
             --enable CONFIG_CMDLINE_FORCE \
-            --disable CONFIG_BLK_DEV_INITRD \
-            --set-str CONFIG_INITRAMFS_SOURCE "" \
+            --set-str CONFIG_INITRAMFS_SOURCE "$(pwd)/initramfs_list.txt" \
+            --enable CONFIG_INITRAMFS_FORCE \
+            --enable CONFIG_RD_GZIP \
+            --enable CONFIG_INITRAMFS_COMPRESSION_NONE \
+            --disable CONFIG_BOOT_CONFIG \
             --disable CONFIG_EXYNOS_ACPM \
             --disable CONFIG_ACPM_DVFS \
             --disable CONFIG_ECT \
@@ -177,10 +191,14 @@ jobs:
           # belt-and-braces: sweep ANY straggler SEC_DEBUG*/DEBUG_SNAPSHOT*/EXYNOS_DEBUG* symbol (proven.config sets =m which olddefconfig keeps)
           sed -i -E 's/^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|EXYNOS_ITMON|EXYNOS_CORESIGHT|EXYNOS_ECC_HANDLER|EXYNOS_SDM|EXYNOS_SSLD|EXYNOS_HARDLOCKUP_WATCHDOG)[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
           sed -i -E 's/^(CONFIG_SEC_DEBUG[A-Z_0-9]*)=.*/# CONFIG_\1 is not set/' .config
-          # M6: kill the built-in Android initramfs that shadowed root= (run-70 panic: builtin init exited)
-          sed -i -E 's/^(CONFIG_INITRAMFS_SOURCE)=.*/CONFIG_INITRAMFS_SOURCE=""/' .config
-          sed -i -E 's/^(CONFIG_BLK_DEV_INITRD)=.*/# CONFIG_BLK_DEV_INITRD is not set/' .config
-          grep -E 'CONFIG_BLK_DEV_INITRD=|CONFIG_INITRAMFS_SOURCE=' .config && (echo 'INITRAMFS CONFIG SURVIVED'; exit 1) || echo 'no initramfs config active in .config — good'
+          # RUN-80: built-in initramfs = OUR tree (INITRAMFS_SOURCE must survive olddefconfig!)
+          sed -i -E "s|^(CONFIG_INITRAMFS_SOURCE)=.*|CONFIG_INITRAMFS_SOURCE=\"\$(pwd)/initramfs_list.txt\"|" .config
+          sed -i -E 's|^(# )?CONFIG_INITRAMFS_FORCE.*|CONFIG_INITRAMFS_FORCE=y|' .config
+          sed -i -E 's/^(CONFIG_BOOT_CONFIG)=.*/# CONFIG_BOOT_CONFIG is not set/' .config
+          # BLK_DEV_INITRD must stay y (the mechanism works; content is ours)
+          grep -E '^CONFIG_BLK_DEV_INITRD=' .config || { echo 'BLK_DEV_INITRD MUST BE y'; exit 1; }
+          echo '=== RUN-80 initramfs config (post-sed, PRE-olddefconfig) ==='
+          grep -E '^CONFIG_INITRAMFS_SOURCE=|^CONFIG_INITRAMFS_FORCE=|^CONFIG_BOOT_CONFIG|^CONFIG_BLK_DEV_INITRD=' .config
           # RUN-77: KEXEC must be n in every spelling (gate theory: sboot declines KEXEC=y kernels)
           sed -i -E 's/^(CONFIG_KEXEC[A-Z_]*)=.*/# CONFIG_\1 is not set/' .config
           grep -E '^CONFIG_KEXEC' .config && (echo 'KEXEC CONFIG SURVIVED'; exit 1) || echo 'no KEXEC config active in .config — good'
@@ -196,6 +214,20 @@ jobs:
           grep -E '^# CONFIG_(SEC_DEBUG|SEC_DEBUG_BASE|EXYNOS_DEBUG|DEBUG_SNAPSHOT|CAL_IF|CMUCAL|PMUCAL) ' .config || true
       - name: Re-olddefconfig
         run: cd kernel && make ARCH=arm64 LLVM=1 olddefconfig
+      - name: RUN-80 POST-olddefconfig initramfs proof (THE guard that run 77 lacked)
+        run: |
+          cd kernel
+          echo '=== FINAL .config initramfs state (post-olddefconfig — this is what the build actually uses) ==='
+          grep -E '^CONFIG_INITRAMFS_SOURCE=|^CONFIG_INITRAMFS_FORCE=|^CONFIG_BOOT_CONFIG|^CONFIG_BLK_DEV_INITRD=' .config
+          # the decisive checks
+          grep -q '^CONFIG_INITRAMFS_SOURCE=.*initramfs_list.txt' .config || { echo 'FATAL: INITRAMFS_SOURCE lost our tree in olddefconfig'; exit 1; }
+          grep -q '^CONFIG_INITRAMFS_FORCE=y' .config || { echo 'FATAL: INITRAMFS_FORCE not y'; exit 1; }
+          grep -q '^CONFIG_BLK_DEV_INITRD=y' .config || { echo 'FATAL: BLK_DEV_INITRD lost (BOOT_CONFIG must stay off)'; exit 1; }
+          grep -q '^CONFIG_BOOT_CONFIG' .config && { echo 'FATAL: BOOT_CONFIG reappeared (it select-forces BLK_DEV_INITRD semantics)'; exit 1; } || echo 'BOOT_CONFIG off — good'
+          SRC=$(grep -oP '^CONFIG_INITRAMFS_SOURCE="\K[^"]*' .config)
+          echo "INITRAMFS_SOURCE = $SRC"
+          test -f "$SRC" || { echo 'FATAL: desc file does not exist at the configured path'; exit 1; }
+          echo 'desc file exists at the absolute path the build will use — OK'
       - name: Build (with transient-failure retries)
         run: |
           cd kernel
@@ -226,7 +258,7 @@ jobs:
             fi
             sleep 5
           done
-      - name: Banner attribution proof (run-77 pass criterion)
+      - name: Banner + initramfs-content proof (run-80 pass criteria)
         run: |
           cd kernel
           echo "=== kernel release string ==="
@@ -235,11 +267,16 @@ jobs:
           grep -aob 'Linux version 5.10.276-v11nokexec' arch/arm64/boot/Image | head -3 || { echo 'ATTRIBUTION MARKER v11nokexec ABSENT FROM BANNER'; exit 1; }
           echo "=== full banner ==="
           grep -ao 'Linux version [ -~]\{20,120\}' arch/arm64/boot/Image | head -1
-          echo "=== kexec binary check (informational; config-level eradication already proven above) ==="
-          KX=$(grep -aob 'kexec' arch/arm64/boot/Image | head -5 || true)
-          if [ -n "$KX" ]; then echo "NOTE: benign string-table kexec residue (error-path text in crypto/print code; also present in proven-booting kernels v5/v6/langsdorff):"; echo "$KX"; else echo 'no kexec strings at all in Image'; fi
-          echo "=== kernel-size sanity (KEXEC=n should shrink vs v6 35473920) ==="
+          echo "=== RUN-80: OUR initramfs content must be IN the binary (usr/initramfs generate + .init.ramfs) ==="
+          grep -aob 'recovery-linux init' arch/arm64/boot/Image | head -5 || { echo 'FATAL: our init script NOT in Image'; exit 1; }
+          grep -aob 'waiting for PRISM' arch/arm64/boot/Image | head -3 || { echo 'FATAL: init marker string missing'; exit 1; }
+          echo "=== Android init must be GONE ==="
+          if grep -aq 'init first stage' arch/arm64/boot/Image; then echo 'FATAL: Android init string STILL PRESENT'; exit 1; else echo 'no Android init string — good'; fi
+          echo "=== kernel-size sanity (our ~1.9MB busybox vs 17.7MB Android initramfs) ==="
           stat -c%s arch/arm64/boot/Image
+          echo "=== cmdline strings ==="
+          grep -aob 'root=/dev/mmcblk0p35' arch/arm64/boot/Image | head -4
+          grep -aob 'console=ram' arch/arm64/boot/Image | head -4
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v4

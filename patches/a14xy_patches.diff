@@ -1,0 +1,254 @@
+diff --git a/drivers/clocksource/exynos_mct.c b/drivers/clocksource/exynos_mct.c
+index 211faa150..f9e424b4d 100755
+--- a/drivers/clocksource/exynos_mct.c
++++ b/drivers/clocksource/exynos_mct.c
+@@ -86,7 +86,9 @@ static void __iomem *reg_base;
+ static unsigned long clk_rate;
+ static unsigned int mct_int_type;
+ static int mct_irqs[MCT_NR_IRQS];
++#ifdef CONFIG_EXYNOS_HARDLOCKUP_WATCHDOG
+ extern struct atomic_notifier_head hardlockup_notifier_list;
++#endif
+ static u64 exynos_mct_start;
+ 
+ struct mct_clock_event_device {
+@@ -635,7 +637,9 @@ static int mct_init_dt(struct device_node *np, unsigned int int_type)
+ 
+ 	mct_int_type = int_type;
+ 
++#ifdef CONFIG_EXYNOS_HARDLOCKUP_WATCHDOG
+ 	atomic_notifier_chain_register(&hardlockup_notifier_list, &nb_hardlockup_block);
++#endif
+ 
+ 	/* This driver uses only one global timer interrupt */
+ 	mct_irqs[MCT_G0_IRQ] = irq_of_parse_and_map(np, MCT_G0_IRQ);
+diff --git a/drivers/gpu/arm/exynos/backend/gpexbe_bts_v2.c b/drivers/gpu/arm/exynos/backend/gpexbe_bts_v2.c
+index 05996a3e8..e3d222184 100755
+--- a/drivers/gpu/arm/exynos/backend/gpexbe_bts_v2.c
++++ b/drivers/gpu/arm/exynos/backend/gpexbe_bts_v2.c
+@@ -33,6 +33,7 @@ static struct _bts_backend_info bts_info;
+ 
+ int gpexbe_bts_set_bts_mo(int val)
+ {
++#ifdef CONFIG_EXYNOS_BTS
+ 	int ret = 0;
+ 
+ 	if (val > 0)
+@@ -41,18 +42,24 @@ int gpexbe_bts_set_bts_mo(int val)
+ 		ret = bts_del_scenario(bts_info.bts_scen_idx);
+ 
+ 	return ret;
++#else
++	return 0;
++#endif
+ }
+ 
+ int gpexbe_bts_init()
+ {
++#ifdef CONFIG_EXYNOS_BTS
+ 	bts_info.bts_scen_idx = bts_get_scenindex("g3d_performance");
+ 
+ 	gpex_utils_get_exynos_context()->bts_info = &bts_info;
+-
++#endif
+ 	return 0;
+ }
+ 
+ void gpexbe_bts_term()
+ {
++#ifdef CONFIG_EXYNOS_BTS
+ 	bts_info.bts_scen_idx = -1;
++#endif
+ }
+diff --git a/drivers/gpu/arm/exynos/frontend/dummy/gpex_clock_dummy.c b/drivers/gpu/arm/exynos/frontend/dummy/gpex_clock_dummy.c
+index 8e748b4a1..f8eaf1bf4 100755
+--- a/drivers/gpu/arm/exynos/frontend/dummy/gpex_clock_dummy.c
++++ b/drivers/gpu/arm/exynos/frontend/dummy/gpex_clock_dummy.c
+@@ -22,11 +22,13 @@
+ #include <gpex_clock.h>
+ 
+ struct clk;
++#ifndef CONFIG_COMMON_CLK
+ _Bool __clk_is_enabled(struct clk *clk)
+ {
+ 	return 1;
+ }
+ EXPORT_SYMBOL(__clk_is_enabled);
++#endif
+ 
+ int gpex_clock_init(struct device **dev)
+ {
+diff --git a/drivers/media/platform/exynos/camera/is-resourcemgr.h b/drivers/media/platform/exynos/camera/is-resourcemgr.h
+index b9cc31cd0..294b2ef72 100755
+--- a/drivers/media/platform/exynos/camera/is-resourcemgr.h
++++ b/drivers/media/platform/exynos/camera/is-resourcemgr.h
+@@ -17,7 +17,7 @@
+ #include "is-groupmgr.h"
+ #include "is-interface.h"
+ 
+-#if defined(CONFIG_EXYNOS_PM_QOS_MODULE)
++#if IS_ENABLED(CONFIG_EXYNOS_PM_QOS)
+ #include <soc/samsung/exynos_pm_qos.h>
+ #else
+ #include <linux/pm_qos.h>
+@@ -52,7 +52,7 @@
+ #define is_memblock_alloc		memblock_phys_alloc
+ #endif
+ 
+-#if IS_ENABLED(CONFIG_EXYNOS_PM_QOS) || defined(CONFIG_EXYNOS_PM_QOS_MODULE)
++#if IS_ENABLED(CONFIG_EXYNOS_PM_QOS)
+ #define is_pm_qos_request		exynos_pm_qos_request
+ #define is_pm_qos_add_request		exynos_pm_qos_add_request
+ #define is_pm_qos_update_request	exynos_pm_qos_update_request
+diff --git a/drivers/mmc/host/dw_mmc-exynos.c b/drivers/mmc/host/dw_mmc-exynos.c
+index a289c1bad..162e337bf 100755
+--- a/drivers/mmc/host/dw_mmc-exynos.c
++++ b/drivers/mmc/host/dw_mmc-exynos.c
+@@ -42,8 +42,13 @@
+ /* Since MFR is a 8-bit value, it must have a value of 0~255. */
+ #define SSC_MFR_LIMIT	255
+ 
++#ifdef CONFIG_CAL_IF
+ extern int cal_pll_mmc_set_ssc(unsigned int mfr, unsigned int mrr, unsigned int ssc_on);
+ extern int cal_pll_mmc_check(void);
++#else
++int cal_pll_mmc_set_ssc(unsigned int mfr, unsigned int mrr, unsigned int ssc_on) { return 0; }
++int cal_pll_mmc_check(void) { return false; }
++#endif
+ 
+ static void dw_mci_exynos_register_dump(struct dw_mci *host)
+ {
+diff --git a/drivers/thermal/samsung/exynos_tmu_v2.c b/drivers/thermal/samsung/exynos_tmu_v2.c
+index 7a2de954d..299626bf6 100755
+--- a/drivers/thermal/samsung/exynos_tmu_v2.c
++++ b/drivers/thermal/samsung/exynos_tmu_v2.c
+@@ -253,10 +253,10 @@ static inline s64 div_frac(s64 x, s64 y)
+ struct kthread_worker hotplug_worker;
+ static void exynos_throttle_cpu_hotplug(struct kthread_work *work);
+ 
+-#if IS_ENABLED(CONFIG_EXYNOS_ACPM_THERMAL)
+-static struct acpm_tmu_cap cap;
+ static unsigned int num_of_devices, suspended_count;
+ static bool cp_call_mode;
++#if IS_ENABLED(CONFIG_EXYNOS_ACPM_THERMAL)
++static struct acpm_tmu_cap cap;
+ static bool is_aud_on(void)
+ {
+ 	unsigned int val;
+@@ -1695,7 +1695,9 @@ temp_show(struct device *dev, struct device_attribute *devattr,
+ 		unsigned char val[8];
+ 	} data;
+ 
++#if IS_ENABLED(CONFIG_EXYNOS_ACPM_THERMAL)
+ 	exynos_acpm_tmu_ipc_dump(tmu_data->id, data.dump);
++#endif
+ 
+ 	return snprintf(buf, PAGE_SIZE, "%3d %3d %3d %3d %3d %3d %3d\n",
+ 			data.val[1], data.val[2], data.val[3],
+@@ -2265,36 +2267,21 @@ static int exynos_tmu_resume(struct device *dev)
+ {
+ 	struct platform_device *pdev = to_platform_device(dev);
+ 	struct cpumask mask;
+-#if IS_ENABLED(CONFIG_EXYNOS_ACPM_THERMAL)
+-	struct exynos_tmu_data *data = platform_get_drvdata(pdev);
+-	int temp, stat;
+-
+-	if (suspended_count == num_of_devices)
+-		exynos_acpm_tmu_set_resume();
++	{
++		struct exynos_tmu_data *data = platform_get_drvdata(pdev);
+ 
+-	if (!cp_call_mode) {
+ 		exynos_tmu_initialize(pdev);
+ 		exynos_tmu_control(pdev, true);
++		enable_irq(data->irq);
+ 	}
+-
+-	exynos_acpm_tmu_set_read_temp(data->id, &temp, &stat, NULL);
+-
+-	pr_info("%s: thermal zone %d temp %d stat %d\n",
+-			__func__, data->tzd->id, temp, stat);
+-
+-	enable_irq(data->irq);
+ 	suspended_count--;
+ 
+ 	if (!suspended_count)
+ 		pr_info("%s: TMU resume complete\n", __func__);
+-#else
+-	exynos_tmu_initialize(pdev);
+-	exynos_tmu_control(pdev, true);
+-#endif
+ 
+ 	cpulist_parse("0-3", &mask);
+ 	cpumask_and(&mask, cpu_possible_mask, &mask);
+-	set_cpus_allowed_ptr(data->thermal_worker.task, &mask);
++	set_cpus_allowed_ptr(current, &mask);
+ 
+ 	return 0;
+ }
+@@ -2360,8 +2347,10 @@ DEFINE_SIMPLE_ATTRIBUTE(emul_call_fops, emul_call_get, emul_call_set, "%llu\n");
+ 
+ static int log_print_set(void *data, unsigned long long val)
+ {
++#if IS_ENABLED(CONFIG_EXYNOS_ACPM_THERMAL)
+ 	if (val == 0 || val == 1)
+ 		exynos_acpm_tmu_log(val);
++#endif
+ 
+ 	return 0;
+ }
+@@ -2377,7 +2366,9 @@ static ssize_t ipc_dump1_read(struct file *file, char __user *user_buf,
+ 	char buf[48];
+ 	ssize_t ret;
+ 
++#if IS_ENABLED(CONFIG_EXYNOS_ACPM_THERMAL)
+ 	exynos_acpm_tmu_ipc_dump(0, data.dump);
++#endif
+ 
+ 	ret = snprintf(buf, sizeof(buf), "%3d %3d %3d %3d %3d %3d %3d\n",
+ 			data.val[1], data.val[2], data.val[3],
+@@ -2398,7 +2389,9 @@ static ssize_t ipc_dump2_read(struct file *file, char __user *user_buf,
+ 	char buf[48];
+ 	ssize_t ret;
+ 
++#if IS_ENABLED(CONFIG_EXYNOS_ACPM_THERMAL)
+ 	exynos_acpm_tmu_ipc_dump(EXYNOS_GPU_THERMAL_ZONE_ID, data.dump);
++#endif
+ 
+ 	ret = snprintf(buf, sizeof(buf), "%3d %3d %3d %3d %3d %3d %3d\n",
+ 			data.val[1], data.val[2], data.val[3],
+diff --git a/include/linux/soc/samsung/exynos-pmu.h b/include/linux/soc/samsung/exynos-pmu.h
+index a4f5516cc..81e8f900e 100755
+--- a/include/linux/soc/samsung/exynos-pmu.h
++++ b/include/linux/soc/samsung/exynos-pmu.h
+@@ -9,6 +9,9 @@
+ #ifndef __LINUX_SOC_EXYNOS_PMU_H
+ #define __LINUX_SOC_EXYNOS_PMU_H
+ 
++#include <linux/err.h>
++#include <linux/errno.h>
++
+ struct regmap;
+ 
+ enum sys_powerdown {
+diff --git a/include/soc/samsung/debug-snapshot-log.h b/include/soc/samsung/debug-snapshot-log.h
+index c0713f3ad..102fe3e5a 100755
+--- a/include/soc/samsung/debug-snapshot-log.h
++++ b/include/soc/samsung/debug-snapshot-log.h
+@@ -8,8 +8,16 @@
+ /*  Length domain */
+ #define DSS_LOG_STRING_LEN		SZ_128
+ 
++#ifdef CONFIG_DEBUG_SNAPSHOT_FREQ_DOMAIN_NUM
+ #define DSS_DOMAIN_NUM			CONFIG_DEBUG_SNAPSHOT_FREQ_DOMAIN_NUM
++#else
++#define DSS_DOMAIN_NUM			32
++#endif
++#ifdef CONFIG_DEBUG_SNAPSHOT_LOG_ITEM_SIZE
+ #define DSS_LOG_MAX_NUM			CONFIG_DEBUG_SNAPSHOT_LOG_ITEM_SIZE
++#else
++#define DSS_LOG_MAX_NUM			1024
++#endif
+ #define DSS_CALLSTACK_MAX_NUM		3
+ #define DSS_NR_CPUS			8
+ #define TASK_COMM_LEN 			16

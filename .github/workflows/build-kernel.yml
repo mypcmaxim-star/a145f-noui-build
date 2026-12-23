@@ -45,6 +45,8 @@ jobs:
           grep -E '^CONFIG_CMDLINE=|^CONFIG_CMDLINE_FORCE=|^CONFIG_LOCALVERSION=|^CONFIG_KEXEC|^CONFIG_BLK_DEV_INITRD|^CONFIG_BOOT_CONFIG' .config
           # eradication sweep: ANY straggler SEC_DEBUG*/DEBUG_SNAPSHOT*/EXYNOS_DEBUG* + cal family
           sed -i -E 's/^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|EXYNOS_ITMON|EXYNOS_CORESIGHT|EXYNOS_ECC_HANDLER|EXYNOS_SDM|EXYNOS_SSLD|EXYNOS_HARDLOCKUP_WATCHDOG)[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
+          sed -i -E 's/^(CONFIG_(CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL|CP_PMUCAL|GNSS_PMUCAL|SHUB_PMUCAL)[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
+          sed -i -E 's/^(CONFIG_EXYNOS_MODEM_IF|CONFIG_EXYNOS_GNSS_IF|CONFIG_CPIF[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
           sed -i -E 's/^(CONFIG_KEXEC[A-Z_]*)=.*/# CONFIG_\1 is not set/' .config
           # v12 directive: INITRD=n (no initramfs path at all - root= mounts directly)
           sed -i 's/^CONFIG_BLK_DEV_INITRD=y/# CONFIG_BLK_DEV_INITRD is not set/' .config

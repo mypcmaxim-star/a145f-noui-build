@@ -59,6 +59,18 @@ jobs:
       - name: Config guard (post-olddefconfig = what the build uses)
         run: |
           cd kernel
+          # olddefconfig re-materializes =m stragglers with default m (SEC_DEBUG_SOFTDOG_PWDT family etc.)
+          # loop: sweep -> olddefconfig -> until clean (max 5 rounds)
+          for round in 1 2 3 4 5; do
+            STRAG=$(grep -E '^CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL)[A-Z_0-9]*=' .config || true)
+            if [ -z "$STRAG" ]; then echo "round $round: eradication clean - good"; break; fi
+            echo "round $round stragglers:"; echo "$STRAG"
+            sed -i -E 's/^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL)[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
+            make ARCH=arm64 LLVM=1 olddefconfig
+            if [ "$round" = "5" ]; then
+              grep -E '^CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL)[A-Z_0-9]*=' .config && { echo 'FATAL: eradication straggler after 5 rounds'; exit 1; } || true
+            fi
+          done
           echo "=== FINAL .config state ==="
           grep -E '^CONFIG_CMDLINE=|^CONFIG_CMDLINE_FORCE=|^CONFIG_LOCALVERSION=|^CONFIG_KEXEC|^CONFIG_BLK_DEV_INITRD|^CONFIG_BOOT_CONFIG' .config
           grep -q '^CONFIG_CMDLINE_FORCE=y' .config || { echo 'FATAL: CMDLINE_FORCE lost'; exit 1; }
@@ -66,10 +78,6 @@ jobs:
           grep -q '^# CONFIG_KEXEC is not set' .config || { echo 'FATAL: KEXEC not off'; exit 1; }
           grep -q '^# CONFIG_BLK_DEV_INITRD is not set' .config || { echo 'FATAL: INITRD not off'; exit 1; }
           grep -E '^CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL)[A-Z_0-9]*=' .config && { echo 'FATAL: eradication straggler'; exit 1; } || echo 'eradication clean - good'
-          # second-pass sweep: olddefconfig re-materializes =m stragglers with default m (SEC_DEBUG_SOFTDOG_PWDT family)
-          sed -i -E 's/^(CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL)[A-Z_0-9]*)=.*/# CONFIG_\2 is not set/' .config
-          make ARCH=arm64 LLVM=1 olddefconfig
-          grep -E '^CONFIG_(SEC_DEBUG|DEBUG_SNAPSHOT|EXYNOS_DEBUG|CAL_IF|CMUCAL|EXYNOS_ACPM|ACPM_DVFS|ECT|PMUCAL)[A-Z_0-9]*=' .config && { echo 'FATAL: eradication straggler post 2nd sweep'; exit 1; } || echo 'eradication clean post 2nd sweep - good'
       - name: Build (with transient-failure retries + stub machinery)
         run: |
           cd kernel
